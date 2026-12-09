@@ -1,0 +1,77 @@
+Code.require_file("hub.exs", __DIR__)
+
+defmodule Witness.Socket do
+  @moduledoc """
+  The WebSocket entry (docs/protocol.md "Transport", "Requests"), one `:cowboy_websocket` a
+  connection. It subscribes to the hub, sends every event frame on, and answers `initialize` and
+  `snapshot`. Nothing a connection sends reaches an application.
+
+  Origin: a handshake without `Origin` is accepted (tezcatl's relay, local programs); one with an
+  `Origin` only if it is listed in `WITNESS_ALLOWED_ORIGINS` -- a page in a browser on this machine
+  could otherwise dial the socket (the same rule as Xipe Totec's `xipe start`).
+  """
+
+  @behaviour :cowboy_websocket
+
+  alias Witness.Hub
+
+  @version "0.1.0"
+  def version, do: @version
+
+  @impl true
+  def init(req, opts) do
+    case check_origin(:cowboy_req.header("origin", req, :undefined)) do
+      :ok ->
+        {:cowboy_websocket, req, %{hub: Keyword.get(opts, :hub, Hub)}, %{idle_timeout: :infinity}}
+
+      {:error, origin} ->
+        IO.puts(:stderr, "witness: rejected a connection from Origin #{inspect(origin)} (WITNESS_ALLOWED_ORIGINS)")
+        {:ok, :cowboy_req.reply(403, %{"content-type" => "text/plain"}, "forbidden origin\n", req), nil}
+    end
+  end
+
+  def check_origin(origin, allowed \\ allowed_origins())
+  def check_origin(:undefined, _), do: :ok
+  def check_origin(origin, allowed), do: if(origin in allowed, do: :ok, else: {:error, origin})
+
+  defp allowed_origins do
+    (System.get_env("WITNESS_ALLOWED_ORIGINS") || "") |> String.split(",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
+  @impl true
+  def websocket_init(state) do
+    :ok = Hub.subscribe(state.hub, self())
+    {[], state}
+  end
+
+  @impl true
+  def websocket_handle({:text, text}, state), do: {answer(text, state.hub), state}
+  def websocket_handle(_, state), do: {[], state}
+
+  @impl true
+  def websocket_info({:witness_frame, frame}, state), do: {[{:text, frame}], state}
+  def websocket_info(_, state), do: {[], state}
+
+  @doc "The frames answering one received text frame (pure except `snapshot`)."
+  def answer(text, hub) do
+    case JSON.decode(text) do
+      {:ok, %{"jsonrpc" => "2.0", "method" => m} = req} when is_binary(m) ->
+        if Map.has_key?(req, "id"), do: [{:text, respond(req["id"], call(m, hub))}], else: []
+
+      {:ok, _} ->
+        [{:text, respond(nil, {:error, -32600, "invalid request"})}]
+
+      {:error, _} ->
+        [{:text, respond(nil, {:error, -32700, "parse error"})}]
+    end
+  end
+
+  defp call("initialize", _hub), do: {:ok, %{"name" => "witness", "version" => @version, "schema" => 1}}
+  defp call("snapshot", hub), do: {:ok, Hub.snapshot(hub)}
+  defp call(m, _hub), do: {:error, -32601, "no such method: #{m}"}
+
+  defp respond(id, {:ok, result}), do: JSON.encode!(%{"jsonrpc" => "2.0", "id" => id, "result" => result})
+
+  defp respond(id, {:error, code, msg}),
+    do: JSON.encode!(%{"jsonrpc" => "2.0", "id" => id, "error" => %{"code" => code, "message" => msg}})
+end
