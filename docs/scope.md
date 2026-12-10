@@ -12,7 +12,11 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
   not shown half.*
 - **Addresses come from the configuration and checked fields**, never from text a tool printed for people; a tool names only its own
   steps. *Receivers can match addresses without parsing output, and one tool cannot speak for another.*
-- **No input reaches an application** through witness. *witness is not a way into the applications; they keep their own.*
+- **No input reaches an application** through witness. *witness is not a way into the applications; they keep their own.* `witness tui`
+  switches terminals and never types into one; `/quit stop` runs a target's own stop command as a process of its own.
+- **Only listed works can be opened, by name.** *A connection can never make witness run a file it names.*
+- **A status is written into the work file whole and atomically, by one window at a time** (a lock; others are read only). *The file
+  stays the one place a flow and where it is are written.*
 - **SIGTERM ends witness and every process group it started** at once. *Poca stops it that way.*
 - **A second witness on a port in use starts nothing** and leaves the journal alone. *A duplicate start must not end the first one's
   runs.*
@@ -28,6 +32,11 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
   witness records. Do not mirror secrets.
 - **One journal directory per witness.** Two witnesses sharing one would end each other's runs at start.
 - **The journal's days are UTC days.**
+- **`witness tui` needs tmux** on `PATH`, and keeps its sessions on a tmux server of its own (`-L witness`). A target's terminal is a
+  tmux pane: what a full-screen program draws there is mirrored as text lines with the escapes taken out, which may read oddly.
+- **A work file is rewritten in witness tui's layout** when a status changes (keys in a fixed order, one line a step). An edit made in
+  the same moment as a status change may be lost; the status change reads the file first.
+- **A pane's log grows** while its work is open; it is removed at `/quit stop` and `/quit kill`.
 
 ## Planned
 
@@ -36,3 +45,4 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
 - An adapter for Xipe Totec's JSON-RPC notifications (its runs and tables without a mirror of its files).
 - Watching files (inotify) instead of looking at an interval.
 - A terminal (pty) for applications that need one.
+- tezcatl's activity panels taking `flow` events (activity_map colouring a picture of a flow; the snapshot's `flows`).

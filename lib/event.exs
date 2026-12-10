@@ -5,7 +5,7 @@ defmodule Witness.Event do
   """
 
   @schema 1
-  @kinds ~w(running completed error terminal matrix)
+  @kinds ~w(running completed error terminal matrix flow)
   @segment ~r/\A[A-Za-z0-9_.\-]+\z/
 
   def schema, do: @schema

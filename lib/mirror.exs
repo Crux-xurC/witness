@@ -85,7 +85,7 @@ defmodule Witness.Mirror do
       case read_all(m.path) do
         {:ok, data} ->
           {complete, _rest} = complete_part(data)
-          reset(m, st, data, rows(m.format, lines(complete)), byte_size(complete))
+          reset(m, st, data, rows(m, lines(complete)), byte_size(complete))
 
         {:error, reason} ->
           gone(seen, reason)
@@ -106,7 +106,7 @@ defmodule Witness.Mirror do
       offset = seen.offset + byte_size(complete)
       seen = %{seen | size: st.size, mtime: st.mtime, offset: offset, head: head_of(m.path, min(offset, @head))}
 
-      case rows(m.format, lines(complete)) do
+      case rows(m, lines(complete)) do
         [] -> {nil, seen}
         rs -> {fields("append", st, cap(rs, m.max_rows)), seen}
       end
@@ -169,8 +169,25 @@ defmodule Witness.Mirror do
 
   defp valid(s), do: if(String.valid?(s), do: s, else: s |> String.chunk(:valid) |> Enum.map_join(&if(String.valid?(&1), do: &1, else: "�")))
 
-  defp rows("lines", lines), do: lines
-  defp rows("jsonl", lines), do: lines |> Enum.reject(&(String.trim(&1) == "")) |> Enum.map(&row/1)
+  defp rows(%{format: "lines", ansi: true}, lines), do: Enum.map(lines, &plain/1)
+  defp rows(%{format: "lines"}, lines), do: lines
+  defp rows(%{format: "jsonl"}, lines), do: lines |> Enum.reject(&(String.trim(&1) == "")) |> Enum.map(&row/1)
+
+  @doc """
+  A terminal's line as text (`"ansi": "strip"`, the panes' logs of `witness tui`): escape sequences
+  (CSI, OSC, others) and control characters taken out; of a line redrawn with carriage returns, what
+  was drawn last.
+  """
+  def plain(line) do
+    line
+    |> String.replace(~r/\e\][^\a\e]*(\a|\e\\)?/u, "")
+    |> String.replace(~r/\e\[[0-?]*[ -\/]*[@-~]/u, "")
+    |> String.replace(~r/\e[@-_]?/u, "")
+    |> String.split("\r")
+    |> Enum.reject(&(&1 == ""))
+    |> List.last("")
+    |> String.replace(~r/[\x00-\x08\x0b-\x1f\x7f]/u, "")
+  end
 
   defp row(line) do
     case JSON.decode(line) do

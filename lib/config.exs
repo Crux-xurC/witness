@@ -17,6 +17,18 @@ defmodule Witness.Config do
   @formats ~w(jsonl json lines)
   @adapters ~w(none ndjson)
 
+  @doc "The directory witness keeps its state in (the journal, the work locks, the panes' logs)."
+  def state_dir do
+    state = System.get_env("XDG_STATE_HOME") || Path.join([System.user_home!(), ".local", "state"])
+    Path.join(state, "witness")
+  end
+
+  @doc "witness's own configuration directory (applications.json, and the TUI's bindings.json / commands.json laid over the defaults)."
+  def config_dir do
+    base = System.get_env("XDG_CONFIG_HOME") || Path.join(System.user_home!(), ".config")
+    Path.join(base, "witness")
+  end
+
   def default_path do
     base = System.get_env("XDG_CONFIG_HOME") || Path.join(System.user_home!(), ".config")
     Path.join([base, "witness", "applications.json"])
@@ -53,6 +65,7 @@ defmodule Witness.Config do
       {mirrors, p2} = each(Map.get(doc, "mirrors", []), "mirror", &mirror(&1, base))
       {apps, p3} = unique(apps, "application")
       {mirrors, p4} = unique(mirrors, "mirror")
+      {works, p5} = works(Map.get(doc, "works", []), base)
 
       {:ok,
        %{
@@ -61,12 +74,30 @@ defmodule Witness.Config do
          keep_days: keep_days(Map.get(doc, "keep_days", 7)),
          applications: apps,
          mirrors: mirrors,
-         problems: p1 ++ p2 ++ p3 ++ p4
+         works: works,
+         problems: p1 ++ p2 ++ p3 ++ p4 ++ p5
        }}
     end
   end
 
   def normalize(_, _), do: {:error, "the configuration is not a JSON object"}
+
+  # the work files a client may ask witness to watch (docs/work.md); read when one is opened
+  defp works(list, base) when is_list(list) do
+    {oks, probs} = Enum.split_with(list, &(is_binary(&1) and &1 != ""))
+    {Enum.map(oks, &Path.expand(&1, base)), Enum.map(probs, &"works: #{inspect(&1)} is not a path")}
+  end
+
+  defp works(_, _), do: {[], ["works: must be an array of paths"]}
+
+  @doc "Applications and mirrors of a list (a configuration's, or a work's `watch`): `{items, problems}`."
+  def watch(apps, mirrors, base) do
+    {a, p1} = each(apps || [], "application", &app(&1, base))
+    {m, p2} = each(mirrors || [], "mirror", &mirror(&1, base))
+    {a, p3} = unique(a, "application")
+    {m, p4} = unique(m, "mirror")
+    {a, m, p1 ++ p2 ++ p3 ++ p4}
+  end
 
   defp each(list, what, f) when is_list(list) do
     {oks, probs} =
@@ -140,7 +171,8 @@ defmodule Witness.Config do
       not (is_integer(max_rows) and max_rows > 0) -> {:error, ~s("max_rows" must be a positive integer)}
       true ->
         {:ok,
-         %{name: name, source: source, path: Path.expand(path, base), format: format, interval_ms: interval, max_rows: max_rows}}
+         %{name: name, source: source, path: Path.expand(path, base), format: format, interval_ms: interval, max_rows: max_rows,
+           ansi: raw["ansi"] == "strip"}}
     end
   end
 
@@ -148,10 +180,7 @@ defmodule Witness.Config do
 
   defp journal_dir(dir, base) when is_binary(dir) and dir != "", do: Path.expand(dir, base)
 
-  defp journal_dir(_, _) do
-    state = System.get_env("XDG_STATE_HOME") || Path.join([System.user_home!(), ".local", "state"])
-    Path.join([state, "witness", "journal"])
-  end
+  defp journal_dir(_, _), do: Path.join(state_dir(), "journal")
 
   defp keep_days(n) when is_integer(n) and n > 0, do: n
   defp keep_days(_), do: 7

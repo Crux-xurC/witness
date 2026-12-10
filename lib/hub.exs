@@ -24,6 +24,8 @@ defmodule Witness.Hub do
   def subscribe(hub \\ __MODULE__, pid), do: GenServer.call(hub, {:subscribe, pid})
   def snapshot(hub \\ __MODULE__), do: GenServer.call(hub, :snapshot)
   def app_state(hub \\ __MODULE__, name, mode, state), do: GenServer.cast(hub, {:app_state, name, mode, state})
+  @doc "A mirror started later (a work opened) keeps this many rows in the snapshot."
+  def max_rows(hub \\ __MODULE__, address, n), do: GenServer.cast(hub, {:max_rows, address, n})
   @doc "A fresh run id: when this hub started (milliseconds, base 36) and a counter, so a restart never reuses one."
   def run_id(hub \\ __MODULE__), do: GenServer.call(hub, :run_id)
 
@@ -44,6 +46,7 @@ defmodule Witness.Hub do
       mirrors: %{},
       max_rows: max_rows,
       apps: %{},
+      flows: %{},
       journal_ok: true
     }
 
@@ -68,6 +71,8 @@ defmodule Witness.Hub do
   @impl true
   def handle_cast({:publish, event}, state), do: {:noreply, put(state, event)}
 
+  def handle_cast({:max_rows, a, n}, state), do: {:noreply, %{state | max_rows: Map.put(state.max_rows, a, n)}}
+
   def handle_cast({:app_state, name, mode, s}, state),
     do: {:noreply, %{state | apps: Map.put(state.apps, name, %{"name" => name, "mode" => mode, "state" => s})}}
 
@@ -89,7 +94,8 @@ defmodule Witness.Hub do
       "terminal" =>
         for({{source, stream}, lines} <- Enum.sort(state.tail), do: %{"source" => source, "stream" => stream, "lines" => lines}),
       "mirrors" => state.mirrors |> Enum.sort() |> Enum.map(fn {_, m} -> Map.delete(m, "sequence") end),
-      "applications" => state.apps |> Enum.sort() |> Enum.map(&elem(&1, 1))
+      "applications" => state.apps |> Enum.sort() |> Enum.map(&elem(&1, 1)),
+      "flows" => state.flows |> Enum.sort() |> Enum.map(&elem(&1, 1))
     }
 
     {:reply, snap, state}
@@ -152,6 +158,9 @@ defmodule Witness.Hub do
 
     %{state | mirrors: Map.put(state.mirrors, a, m)}
   end
+
+  # the status set last of each step of each work
+  defp remember(state, %{"kind" => "flow", "source" => w, "step" => n} = e), do: %{state | flows: Map.put(state.flows, {w, n}, e)}
 
   defp remember(state, _), do: state
 end

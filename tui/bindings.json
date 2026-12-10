@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "keys": {
+    "n": "next",
+    "Down": "next",
+    "p": "prev",
+    "Up": "prev",
+    "Enter": "enter",
+    "d": "status:done",
+    "x": "status:stopped",
+    "w": "status:doing",
+    "o": "status:todo",
+    "/": "command"
+  },
+  "tmux": {
+    "back": "C-]"
+  },
+  "status": {
+    "todo": "○",
+    "doing": "◐",
+    "done": "●",
+    "stopped": "⊘"
+  }
+}

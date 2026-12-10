@@ -29,8 +29,8 @@ Fields every event has:
 | `schema` | integer | `1` |
 | `sequence` | integer | Increases by one with every event. It carries on across restarts of witness (taken from the journal) |
 | `time` | string | When witness made the event, UTC, ISO 8601 with milliseconds |
-| `kind` | string | `running`, `completed`, `error`, `terminal`, `matrix` |
-| `source` | string | The application's or the mirror's source name from the configuration |
+| `kind` | string | `running`, `completed`, `error`, `terminal`, `matrix`, `flow` |
+| `source` | string | The application's or the mirror's source name from the configuration (`<work>.<name>` for a work's, docs/work.md); for `flow`, the work's name |
 | `address` | string | See "Addresses". What activity panels match |
 
 ### Addresses
@@ -43,7 +43,8 @@ name its own steps (see "Events from a tool") but never another source.
 |---|---|
 | `running`, `completed`, `error` | `<kind>:<source>/<step>`. A managed process's own run has the step `process` |
 | `terminal` | `terminal:<source>/<stream>` (`stdout`, `stderr`) |
-| `matrix` | `matrix:<source>/<mirror name>` |
+| `matrix` | `matrix:<source>/<mirror name>` (a work's target's terminal: `matrix:<work>.<target>/pane`) |
+| `flow` | `flow:<work>/<step>/<status>` |
 
 ### `running`, `completed`, `error`
 
@@ -99,6 +100,16 @@ tool's own file.
 `reset`. Only lines that end with a newline are read. The journal records that a mirror changed (`op`, `size`, `mtime`, how many rows),
 not the rows.
 
+### `flow`
+
+A step of a work was given a status in `witness tui` (docs/work.md). Nothing is run or stopped by it; it records where a person is.
+
+| Field | Meaning |
+|---|---|
+| `step` | The step's number |
+| `status` | `todo`, `doing`, `done` or `stopped` |
+| `target` | The step's target id (when the work file has the step) |
+
 ## Events from a tool
 
 An application configured with `"adapter": "ndjson"` may write events of its own to its stdout, one JSON object a line:
@@ -121,6 +132,9 @@ JSON-RPC 2.0 requests. The response goes to every receiver of the relay's shared
 |---|---|---|
 | `initialize` | anything | `{"name": "witness", "version": "<version>", "schema": 1}` |
 | `snapshot` | none | The current state (below) |
+| `work/open` | `{"name"}` | Starts watching the work of that name, if its file is in the configuration's `works` (docs/work.md): its applications and mirrors, and its targets' pane logs. `{"name", "opened", "problems"}` (`opened` false: it was open) |
+| `work/close` | `{"name"}` | Stops what `work/open` started; its open runs end with `error` (`the work was closed`). `{"name", "closed"}` |
+| `flow/status` | `{"work", "step", "status"}` | Publishes a `flow` event. The work must be open. `{}` |
 
 The snapshot:
 
@@ -131,6 +145,7 @@ The snapshot:
 | `terminal` | The last 200 lines of each source and stream: `[{"source", "stream", "lines"}]` |
 | `mirrors` | Every mirror as one `reset`-shaped `matrix` event (or `gone`), without `sequence` |
 | `applications` | `[{"name", "mode", "state"}]`, `state` being `running`, `exited` or `failed` (could not start) |
+| `flows` | The last `flow` event of each step of each work |
 
 A receiver that (re)connects asks for a snapshot and then applies the events that follow. Events between the snapshot and its response
 may come twice; a receiver drops those whose `sequence` is not greater than the snapshot's.
@@ -138,4 +153,4 @@ may come twice; a receiver drops those whose `sequence` is not greater than the 
 ## Errors
 
 A request that is not JSON-RPC 2.0, or names another method, gets a JSON-RPC error (`-32700` parse error, `-32600` invalid request,
-`-32601` no such method).
+`-32601` no such method). A request about works with bad params, or a work not listed or not open, gets `-32602` with the reason.

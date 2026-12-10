@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "lean_prep",
+  "targets": {
+    "chicomecoatl": { "name": "chicomecoatl", "cwd": "../chicomecoatl", "command": ["nix", "develop"] },
+    "crevice": { "name": "crevice", "cwd": "../chicomecoatl/crevice", "command": ["nix", "develop"] },
+    "ecdysis": { "name": "ecdysis", "cwd": "../chicomecoatl/ecdysis", "command": ["nix", "develop"] },
+    "manuscript": { "name": "manuscript", "cwd": "../chicomecoatl/manuscript", "command": ["nix", "develop"] },
+    "xipe": { "name": "Xipe Totec", "cwd": "../xipe_totec", "command": ["nix", "develop"], "stop": { "command": ["xipe", "stop"], "ports": [4200], "wait_ms": 5000 } }
+  },
+  "flow": {
+    "steps": [
+      { "step": 1, "target": "xipe", "msg": "Start Xipe Totec and open the project", "status": "todo", "next": { "done": 2 } },
+      { "step": 2, "target": "crevice", "msg": "Check what crevice found", "status": "todo", "next": { "done": 3, "stopped": 1 } },
+      { "step": 3, "target": "manuscript", "msg": "Check the manuscript", "status": "todo", "next": { "done": 4, "stopped": 2 } },
+      { "step": 4, "target": "ecdysis", "msg": "Run ecdysis", "status": "todo", "next": { "done": 5, "stopped": 3 } },
+      { "step": 5, "target": "chicomecoatl", "msg": "Prepare the Lean verification", "status": "todo" }
+    ]
+  },
+  "watch": { "applications": [], "mirrors": [] }
+}

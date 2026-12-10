@@ -1,0 +1,23 @@
+#!/bin/sh
+# bin/witness -- the command. Everything but `witness tui` goes to main.exs; `witness tui` makes or finds
+# the work's tmux session through main.exs (tui-prepare) and then attaches to it here: tmux must be run
+# from the terminal itself, which a program started by the BEAM never has (docs/work.md "The window").
+#
+# WITNESS_ELIXIR (the elixir to run) and WITNESS_MAIN (main.exs) are set by the package and the dev shell.
+set -eu
+elixir=${WITNESS_ELIXIR:-elixir}
+main=${WITNESS_MAIN:?WITNESS_MAIN is not set}
+
+if [ "${1:-}" != tui ] || [ "${2:-}" = --pane ]; then
+  exec "$elixir" "$main" "$@"
+fi
+shift
+detached=no
+for a in "$@"; do [ "$a" = --detached ] && detached=yes; done
+out=$("$elixir" --erl -noinput "$main" tui-prepare "$@")
+socket=$(printf '%s' "$out" | cut -f1)
+session=$(printf '%s' "$out" | cut -f2)
+summary=$(printf '%s' "$out" | cut -f3)
+[ "$detached" = yes ] && { printf 'witness tui: session %s (tmux -L %s)\n' "$session" "$socket"; exit 0; }
+TMUX= tmux -L "$socket" attach-session -t "=$session" || true
+if [ -f "$summary" ]; then cat "$summary"; rm -f "$summary"; fi

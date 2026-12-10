@@ -24,6 +24,8 @@ defmodule Witness.App do
 
   @impl true
   def init(%{app: app} = spec) do
+    # a work closed (lib/works.exs) stops its applications through terminate/2
+    Process.flag(:trap_exit, true)
     hub = Map.get(spec, :hub, Hub)
 
     state = %{
@@ -106,6 +108,22 @@ defmodule Witness.App do
   end
 
   def handle_info(_, state), do: {:noreply, state}
+
+  # stopped by its supervisor (a work closed): the process group ends, and so does every run of it
+  @impl true
+  def terminate(_reason, %{ospid: ospid} = state) when is_integer(ospid) do
+    :exec.stop(ospid)
+    name = state.app.name
+
+    for {_run, {id, step}} <- Enum.sort_by(state.tool_runs, fn {_, {id, _}} -> id end) do
+      publish(state, run_event("error", name, step, id, %{"reason" => "the work was closed"}))
+    end
+
+    publish(state, run_event("error", name, "process", state.run_id, %{"reason" => "the work was closed"}))
+    Hub.app_state(state.hub, name, "managed", "exited")
+  end
+
+  def terminate(_, _), do: :ok
 
   defp ending(name, id, :normal), do: run_event("completed", name, "process", id, %{"exit_status" => 0})
 

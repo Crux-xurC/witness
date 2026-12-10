@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "commands": [
+    { "name": "open",   "action": "open",   "args": "<work>",       "desc": "open a work (a name from witness's works, or a path), from step 1" },
+    { "name": "resume", "action": "resume", "args": "",             "desc": "choose a work and go back to where its last status was set" },
+    { "name": "layout", "action": "layout", "args": "h|v",          "desc": "side by side (h) or one above the other (v)" },
+    { "name": "reload", "action": "reload", "args": "",             "desc": "read the work file again" },
+    { "name": "quit",   "action": "quit",   "args": "[stop|kill]",  "desc": "leave (everything stays); stop: stop the targets as they say; kill: close them all" }
+  ]
+}

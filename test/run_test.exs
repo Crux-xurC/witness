@@ -3,6 +3,7 @@ Code.require_file("../lib/hub.exs", __DIR__)
 Code.require_file("../lib/mirror.exs", __DIR__)
 Code.require_file("../lib/app.exs", __DIR__)
 Code.require_file("../lib/socket.exs", __DIR__)
+Code.require_file("../lib/works.exs", __DIR__)
 
 # Real processes (erlexec), the hub, the journal and the WebSocket together.
 defmodule Witness.RunTest do
@@ -139,5 +140,38 @@ defmodule Witness.RunTest do
     s = :gun.ws_upgrade(gun, "/", [{"origin", "http://evil.example"}])
     assert_receive {:gun_response, ^gun, ^s, _, 403, _}, 2000
     :gun.close(gun)
+  end
+
+  test "a work: opened by name only if listed, its applications prefixed, statuses as flow events, closed", %{dir: dir, hub: hub} do
+    path = Path.join(dir, "work_lean.json")
+
+    File.write!(path, JSON.encode!(%{
+      "version" => 1, "name" => "lean",
+      "targets" => %{"xipe" => %{}},
+      "flow" => %{"steps" => [%{"step" => 1, "target" => "xipe", "msg" => "go"}]},
+      "watch" => %{"applications" => [%{"name" => "eval", "command" => ["sh", "-c", "echo hi; exec sleep 60"]}]}
+    }))
+
+    {:ok, sup} = Supervisor.start_link([], strategy: :one_for_one)
+    works = :"works#{System.unique_integer([:positive])}"
+    {:ok, _} = Witness.Works.start_link(name: works, paths: [path], sup: sup, hub: hub)
+    ask = fn m, p -> Witness.Socket.answer(JSON.encode!(%{"jsonrpc" => "2.0", "id" => 1, "method" => m, "params" => p}), hub, works) |> then(fn [{:text, t}] -> JSON.decode!(t) end) end
+
+    assert ask.("work/open", %{"name" => "other"})["error"]["message"] =~ "no work"
+    assert ask.("work/open", %{"name" => "../x"})["error"]["message"] =~ "not a work name"
+    assert ask.("flow/status", %{"work" => "lean", "step" => 1, "status" => "done"})["error"]["message"] =~ "not open"
+    assert %{"opened" => true} = ask.("work/open", %{"name" => "lean"})["result"]
+    assert %{"opened" => false} = ask.("work/open", %{"name" => "lean"})["result"]
+    evs = collect(&(&1["kind"] == "terminal"))
+    assert Enum.any?(evs, &(&1["address"] == "running:lean.eval/process"))
+    assert %{} = ask.("flow/status", %{"work" => "lean", "step" => 1, "status" => "done"})["result"]
+    [f] = collect(&(&1["kind"] == "flow")) |> Enum.filter(&(&1["kind"] == "flow"))
+    assert f["address"] == "flow:lean/1/done" and f["target"] == "xipe" and f["source"] == "lean"
+    assert ask.("flow/status", %{"work" => "lean", "step" => 1, "status" => "gone"})["error"]
+    assert [%{"address" => "flow:lean/1/done"}] = Hub.snapshot(hub)["flows"]
+    assert %{"closed" => true} = ask.("work/close", %{"name" => "lean"})["result"]
+    ends = collect(&(&1["address"] == "error:lean.eval/process"))
+    assert List.last(ends)["reason"] == "the work was closed"
+    assert Hub.snapshot(hub)["runs"] == []
   end
 end
