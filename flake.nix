@@ -21,7 +21,7 @@
       # the journal goes to $XDG_STATE_HOME/witness/journal.
       witness = pkgs.stdenvNoCC.mkDerivation {
         pname = "witness";
-        version = "0.2.0";
+        version = "0.2.1";
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [ ./main.exs ./lib ./tui ./bin ];

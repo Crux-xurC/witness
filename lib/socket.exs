@@ -17,7 +17,7 @@ defmodule Witness.Socket do
 
   alias Witness.Hub
 
-  @version "0.2.0"
+  @version "0.2.1"
   def version, do: @version
 
   @impl true

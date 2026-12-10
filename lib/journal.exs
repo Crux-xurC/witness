@@ -58,6 +58,17 @@ defmodule Witness.Journal do
     {seq, open |> Map.values() |> Enum.sort_by(& &1["sequence"])}
   end
 
+  @doc "The last `flow` event of each step of each work in the journal (a restart keeps where people were)."
+  def flows(dir) do
+    dir
+    |> files()
+    |> Enum.flat_map(&lines/1)
+    |> Enum.reduce(%{}, fn
+      %{"kind" => "flow", "source" => w, "step" => n} = e, acc -> Map.put(acc, {w, n}, e)
+      _, acc -> acc
+    end)
+  end
+
   defp lines(path) do
     path
     |> File.stream!()

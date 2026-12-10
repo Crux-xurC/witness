@@ -15,6 +15,8 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
 - **No input reaches an application** through witness. *witness is not a way into the applications; they keep their own.* `witness tui`
   switches terminals and never types into one; `/quit stop` runs a target's own stop command as a process of its own.
 - **Only listed works can be opened, by name.** *A connection can never make witness run a file it names.*
+- **The last status of each step is kept across restarts** (read from the journal into the snapshot's `flows`). *A picture of a
+  flow shows where people are, also after witness restarted.*
 - **A status is written into the work file whole and atomically, by one window at a time** (a lock; others are read only). *The file
   stays the one place a flow and where it is are written.*
 - **SIGTERM ends witness and every process group it started** at once. *Poca stops it that way.*
@@ -45,4 +47,3 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
 - An adapter for Xipe Totec's JSON-RPC notifications (its runs and tables without a mirror of its files).
 - Watching files (inotify) instead of looking at an interval.
 - A terminal (pty) for applications that need one.
-- tezcatl's activity panels taking `flow` events (activity_map colouring a picture of a flow; the snapshot's `flows`).

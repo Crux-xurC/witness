@@ -145,7 +145,7 @@ The snapshot:
 | `terminal` | The last 200 lines of each source and stream: `[{"source", "stream", "lines"}]` |
 | `mirrors` | Every mirror as one `reset`-shaped `matrix` event (or `gone`), without `sequence` |
 | `applications` | `[{"name", "mode", "state"}]`, `state` being `running`, `exited` or `failed` (could not start) |
-| `flows` | The last `flow` event of each step of each work |
+| `flows` | The last `flow` event of each step of each work (kept across restarts, from the journal) |
 
 A receiver that (re)connects asks for a snapshot and then applies the events that follow. Events between the snapshot and its response
 may come twice; a receiver drops those whose `sequence` is not greater than the snapshot's.

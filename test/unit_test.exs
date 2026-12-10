@@ -84,6 +84,9 @@ defmodule Witness.UnitTest do
     File.write!(Journal.file(dir), "garbage\n", [:append])
 
     assert {4, [%{"run_id" => "b"}]} = Journal.recover(dir)
+    :ok = Journal.append(dir, %{"sequence" => 5, "kind" => "flow", "source" => "w", "step" => 1, "status" => "doing"})
+    :ok = Journal.append(dir, %{"sequence" => 6, "kind" => "flow", "source" => "w", "step" => 1, "status" => "done"})
+    assert %{{"w", 1} => %{"status" => "done"}} = Journal.flows(dir)
     last = dir |> Journal.file() |> File.read!() |> String.split("\n", trim: true) |> Enum.at(3) |> JSON.decode!()
     assert last["row_count"] == 3 and not Map.has_key?(last, "rows")
   end

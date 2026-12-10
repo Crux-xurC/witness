@@ -46,7 +46,7 @@ defmodule Witness.Hub do
       mirrors: %{},
       max_rows: max_rows,
       apps: %{},
-      flows: %{},
+      flows: Journal.flows(dir),
       journal_ok: true
     }
 
