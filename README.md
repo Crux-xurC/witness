@@ -19,6 +19,8 @@ nix run github:Crux-xurC/witness -- start                 # $XDG_CONFIG_HOME/wit
 nix run github:Crux-xurC/witness -- start --config FILE --port 4500
 nix run github:Crux-xurC/witness -- check --config FILE   # what the configuration says, and what is wrong in it
 nix run github:Crux-xurC/witness -- tui [WORK]            # the flow window (tmux on PATH; docs/work.md)
+nix run github:Crux-xurC/witness -- locate WORK          # the steps and how to show each target, for a window of yours
+nix run github:Crux-xurC/witness -- pane WORK TARGET     # one target's terminal by itself (docs/work.md "Panes")
 ```
 
 SIGTERM stops witness and every process group it started.

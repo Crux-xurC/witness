@@ -19,6 +19,8 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
   flow shows where people are, also after witness restarted.*
 - **A status is written into the work file whole and atomically, by one window at a time** (a lock; others are read only). *The file
   stays the one place a flow and where it is are written.*
+- **A work is shown by `witness tui` or by panes (`witness pane`), never both**: each refuses while the other has it. *③ swaps
+  panes inside its own session, and two terminals of one target would write one log.* (docs/work.md "Panes without the flow window")
 - **SIGTERM ends witness and every process group it started** at once. *Poca stops it that way.*
 - **A second witness on a port in use starts nothing** and leaves the journal alone. *A duplicate start must not end the first one's
   runs.*
@@ -38,7 +40,8 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
   tmux pane: what a full-screen program draws there is mirrored as text lines with the escapes taken out, which may read oddly.
 - **A work file is rewritten in witness tui's layout** when a status changes (keys in a fixed order, one line a step). An edit made in
   the same moment as a status change may be lost; the status change reads the file first.
-- **A pane's log grows** while its work is open; it is removed at `/quit stop` and `/quit kill`.
+- **A pane's log grows** while its work is open; it is removed at `/quit stop` and `/quit kill`. Panes (`witness pane`) have no `/quit`: their
+  sessions are ended with tmux, and their logs stay.
 
 ## Planned
 
@@ -47,3 +50,11 @@ What witness promises, what happens outside it, and what is planned. "Why" is gi
 - An adapter for Xipe Totec's JSON-RPC notifications (its runs and tables without a mirror of its files).
 - Watching files (inotify) instead of looking at an interval.
 - A terminal (pty) for applications that need one.
+- Writing a work file with an AI (idea, crux, 2026-12-10). Most of a work's steps are a person's; what an AI would do is add or
+  change a work file. Not a general JSON-editing MCP server (an agent edits files already; what it cannot tell is whether the work
+  is right), but, in this order: a JSON Schema of the work file beside `docs/work.md` (the same check for a person, an editor and an
+  AI); `witness check <work_file>` for a file not yet in `works` (today `check` reads the registered ones: their problems as now —
+  targets referred to, the next steps of each status, `stop`'s ports — each with where and why), so that an AI writes, checks and
+  fixes; an MCP entry (`work/validate`, `work/add` over the JSON-RPC witness already has) only when a client other than an agent
+  with file tools needs it. Also: a CLI tool's install and first use written down as a work, so that it is documented in the form
+  it is followed.

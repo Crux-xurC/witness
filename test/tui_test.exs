@@ -1,6 +1,7 @@
 ExUnit.start()
 Code.require_file("../lib/tui/tmux.exs", __DIR__)
 Code.require_file("../lib/work.exs", __DIR__)
+Code.require_file("../lib/tui/panes.exs", __DIR__)
 
 # `witness tui` in a real tmux (a server of its own, -L), with a witness on a test port and the state
 # and configuration directories of the test: the launcher, ① drawn, ③ switched, a status written back
@@ -185,5 +186,52 @@ defmodule Witness.TUITest do
     keys(t, "witness-lean:flow.0", ["/", "q", "u", "i", "t", " ", "k", "i", "l", "l", "Enter"])
     wait(fn -> not Tmux.has_session?(t, "witness-lean") end, 10_000, "the session ended")
     assert File.read!(Path.join(c.dir, "state/witness/tui/witness.quit")) =~ "b: closed"
+  end
+
+  defp main(c, args) do
+    System.cmd(System.find_executable("elixir"), ["--erl", "-noinput", Path.join(@root, "main.exs") | args] ++ ["--config", c.cfg, "--socket", c.sock],
+      env: c.env, stderr_to_stdout: true)
+  end
+
+  test "panes: witness locate lists the steps, witness pane shows one target by itself, never beside witness tui", c do
+    t = Tmux.new(c.sock)
+
+    {out, 0} = main(c, ["locate", "lean"])
+    list = JSON.decode!(out)
+    assert list["version"] == 1 and list["work"] == "lean"
+    assert list["steps"] == [%{"n" => 1, "target" => "a", "msg" => "start a"}, %{"n" => 2, "target" => "b", "msg" => "check b"}, %{"n" => 3, "target" => "a", "msg" => "finish"}]
+    assert list["targets"]["a"]["cmd"] == ["witness", "pane", "lean", "a", "--config", c.cfg, "--socket", c.sock]
+    assert Map.keys(list["targets"]) == ["a", "b"]
+
+    # a work given by its file is named by its full path
+    {out, 0} = main(c, ["locate", c.work])
+    assert JSON.decode!(out)["targets"]["b"]["cmd"] == ["witness", "pane", c.work, "b", "--config", c.cfg, "--socket", c.sock]
+
+    {out, 0} = main(c, ["pane-prepare", "lean", "a"])
+    assert String.trim(out) =~ ~r/^#{c.sock}\twitness-lean\+a$/m
+    p = Tmux.get(t, "witness-lean+a", "@w_pane")
+    wait(fn -> screen(t, p) =~ "A-ready" end, 5000, "a's terminal")
+
+    # again: the same session, the same terminal
+    {_, 0} = main(c, ["pane-prepare", "lean", "a"])
+    assert Tmux.get(t, "witness-lean+a", "@w_pane") == p
+    {_, 0} = main(c, ["pane-prepare", "lean", "b"])
+    assert Witness.TUI.Panes.sessions(t, "lean") |> Enum.sort() == ["witness-lean+a", "witness-lean+b"]
+
+    # witness watches the work: the pane's log mirrored
+    ws = events()
+    wait(fn -> Enum.any?(snapshot(ws)["mirrors"], &(&1["address"] == "matrix:lean.a/pane" and "A-ready" in &1["rows"])) end, 6000, "the pane mirrored")
+
+    {out, 1} = main(c, ["pane-prepare", "lean", "zz"])
+    assert out =~ "lean has no target"
+
+    # witness tui refuses the work while panes show it, and panes refuse it while witness tui has it
+    {out, s} = launch(c, ["lean", "--socket", c.sock])
+    assert s != 0 and out =~ "lean is shown by panes"
+    Tmux.cmd(t, ["kill-session", "-t", "=witness-lean+a"])
+    Tmux.cmd(t, ["kill-session", "-t", "=witness-lean+b"])
+    {_, 0} = launch(c, ["lean", "--socket", c.sock])
+    {out, 1} = main(c, ["pane-prepare", "lean", "a"])
+    assert out =~ "lean is open in witness tui"
   end
 end

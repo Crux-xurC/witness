@@ -6,6 +6,7 @@ Code.require_file("view.exs", __DIR__)
 Code.require_file("tmux.exs", __DIR__)
 Code.require_file("lock.exs", __DIR__)
 Code.require_file("client.exs", __DIR__)
+Code.require_file("panes.exs", __DIR__)
 
 defmodule Witness.TUI do
   @moduledoc """
@@ -36,8 +37,12 @@ defmodule Witness.TUI do
         nil -> {"witness", nil}
         w ->
           case resolve(w, cfg) do
-            {:ok, path, name} -> {"witness-" <> name, path}
-            {:error, why} -> die(why)
+            {:ok, path, name} ->
+              if (ps = Witness.TUI.Panes.sessions(t, name)) != [], do: die(panes_open(name, ps))
+              {"witness-" <> name, path}
+
+            {:error, why} ->
+              die(why)
           end
       end
 
@@ -64,6 +69,10 @@ defmodule Witness.TUI do
     System.halt(1)
   end
 
+  # a work shown by panes (witness pane, lib/tui/panes.exs) is not opened here as well
+  defp panes_open(name, ps),
+    do: "#{name} is shown by panes (witness pane: #{Enum.join(ps, ", ")}): a work is shown by witness tui or by panes, not both"
+
   defp config(opts) do
     path = opts[:config] || Config.default_path()
 
@@ -73,23 +82,8 @@ defmodule Witness.TUI do
     end
   end
 
-  @doc "A work given as a name of the configuration's works, or a path -> `{:ok, path, name}`."
-  def resolve(w, cfg) do
-    listed =
-      Enum.find_value(cfg.works, fn p ->
-        case Work.load(p) do
-          {:ok, %{name: ^w}} -> p
-          _ -> nil
-        end
-      end)
-
-    path = listed || Path.expand(w)
-
-    case Work.load(path) do
-      {:ok, work} -> {:ok, path, work.name}
-      {:error, why} -> if listed || File.exists?(path), do: {:error, why}, else: {:error, "no work #{inspect(w)} (not among witness's works, not a file)"}
-    end
-  end
+  @doc "A work given as a name of the configuration's works, or a path -> `{:ok, path, name}` (Work.resolve/2)."
+  def resolve(w, cfg), do: Work.resolve(w, cfg.works)
 
   defp pane_argv(opts, work_path, session, summary, at) do
     elixir = System.get_env("WITNESS_ELIXIR") || System.find_executable("elixir")
@@ -332,6 +326,9 @@ defmodule Witness.TUI do
         cond do
           mine ->
             show(%{rt | st: %{rt.st | cur: at || rt.st.cur}}, at || rt.st.cur)
+
+          (ps = Witness.TUI.Panes.sessions(rt.t, w.name)) != [] ->
+            note(rt, panes_open(w.name, ps))
 
           rt.st.work == nil and not Tmux.has_session?(rt.t, theirs) ->
             Tmux.rename(rt.t, rt.session, theirs)

@@ -92,6 +92,23 @@ defmodule Witness.TUI.Tmux do
     end
   end
 
+  @doc """
+  A target's terminal in a session of its own (`witness pane`, lib/tui/panes.exs), started as `new_target/4`
+  starts one: the same `cwd`, `command`, `env`, pane log. Its status line off, as the flow window's.
+  """
+  def new_target_session(t, s, target, log) do
+    env = Enum.flat_map(target.env, fn {k, v} -> ["-e", "#{k}=#{v}"] end)
+    cmd_args = if target.command, do: ["--" | target.command], else: []
+
+    with {:ok, p} <- cmd(t, ["new-session", "-d", "-s", s, "-n", target.id, "-c", target.cwd, "-P", "-F", "\#{pane_id}"] ++ env ++ cmd_args) do
+      cmd(t, ["set-option", "-t", s, "status", "off"])
+      cmd(t, ["set-option", "-p", "-t", p, "remain-on-exit", "on"])
+      File.mkdir_p(Path.dirname(log))
+      cmd(t, ["pipe-pane", "-t", p, "-o", "cat >> " <> shell_quote(log)])
+      {:ok, p}
+    end
+  end
+
   def respawn(t, pane), do: cmd(t, ["respawn-pane", "-t", pane])
 
   defp shell_quote(s), do: "'" <> String.replace(s, "'", "'\\\\''") <> "'"

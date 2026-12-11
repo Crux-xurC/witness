@@ -20,6 +20,12 @@ defmodule Witness.CLI do
          witness tui [WORK] [--config FILE] [--socket NAME] [--detached]
                                                      the flow window (docs/work.md): WORK is a name of the
                                                      configuration's "works", or a work file
+         witness locate WORK [--config FILE] [--socket NAME]
+                                                     the work's steps and how to show each target's
+                                                     terminal, as JSON (docs/work.md "Panes")
+         witness pane WORK TARGET [--config FILE] [--socket NAME]
+                                                     one target's terminal by itself, in place of
+                                                     witness tui's ③ (docs/work.md "Panes")
          witness version
 
   FILE defaults to $XDG_CONFIG_HOME/witness/applications.json.
@@ -30,6 +36,16 @@ defmodule Witness.CLI do
   # `witness tui` is the launcher bin/witness: it calls tui-prepare, then attaches to the session
   def main(["tui-prepare" | rest]), do: Witness.TUI.prepare(tui_opts(rest))
   def main(["tui", "--pane" | rest]), do: Witness.TUI.pane(tui_opts(rest))
+  def main(["locate" | rest]), do: Witness.TUI.Panes.locate(tui_opts(rest))
+  # `witness pane` is the launcher bin/witness: it calls pane-prepare, then attaches to the session
+  def main(["pane-prepare" | rest]) do
+    {opts, args} = pane_opts(rest)
+
+    case args do
+      [w, target] -> Witness.TUI.Panes.prepare(Keyword.put(opts, :work, w), target)
+      _ -> IO.write(:stderr, @usage); System.halt(2)
+    end
+  end
   def main(["version"]), do: IO.puts("witness #{Witness.Socket.version()} (protocol schema #{Witness.Event.schema()})")
   def main(_), do: (IO.write(:stderr, @usage); System.halt(2))
 
@@ -40,6 +56,13 @@ defmodule Witness.CLI do
     case {rest, bad} do
       {[], []} -> opts
       {[w], []} -> Keyword.put(opts, :work, w)
+      _ -> IO.write(:stderr, @usage); System.halt(2)
+    end
+  end
+
+  defp pane_opts(args) do
+    case OptionParser.parse(args, strict: [config: :string, socket: :string]) do
+      {opts, rest, []} -> {opts, rest}
       _ -> IO.write(:stderr, @usage); System.halt(2)
     end
   end

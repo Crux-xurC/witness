@@ -112,6 +112,30 @@ to it again. Without WORK it opens an empty window (`/open`, `/resume`). tmux mu
 its pid). Another one that opens the same work (on another tmux server, say) only shows it: status keys and ③ do nothing, and ① says
 which process has it.
 
+## Panes without the flow window
+
+A window that switches terminals by itself (tezcatl's `panel locate`) uses two commands in place of ①–③:
+
+- `witness locate WORK [--config FILE] [--socket NAME]` prints the work as such a window needs it (JSON, on stdout): its steps as
+  witness read them (a step with a mistake is left out, as in ①) and, for each target used by a step, the command that shows its
+  terminal. WORK is named by its name when it is among witness's `works`, else by its full path.
+
+  ```json
+  { "version": 1, "work": "chicomecoatl",
+    "steps": [ { "n": 1, "target": "xipe", "msg": "Do nix develop" }, { "n": 2, "target": "crevice", "msg": "Check the crevice" } ],
+    "targets": { "xipe": { "cmd": ["witness", "pane", "chicomecoatl", "xipe"] }, "crevice": { "cmd": ["witness", "pane", "chicomecoatl", "crevice"] } } }
+  ```
+
+- `witness pane WORK TARGET [--config FILE] [--socket NAME]` shows one target's terminal by itself: a tmux session
+  `witness-<work>+<target>` on witness's tmux server, made the first time (started as ③'s is: its `cwd`, `command`, `env`, the same pane
+  log) and attached to; again, the same terminal (a terminal whose program ended is started again). witness is asked to watch the work
+  (`work/open`), so its pane logs are mirrored as with `witness tui`; without a running witness the terminal works all the same.
+
+**A work is shown by `witness tui` or by panes, not both**: ③ swaps panes inside its own session, and two terminals of one target would
+write one log. `witness tui` refuses a work while a session `witness-<work>+…` is there, and `witness pane` refuses it while
+`witness-<work>` is. Panes have no `/quit`: closing the window that attached leaves the terminal running; `tmux -L witness kill-session
+-t witness-<work>+<target>` ends it.
+
 ## What witness sends
 
 Every status change becomes an event (docs/protocol.md "flow"):

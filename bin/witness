@@ -1,5 +1,5 @@
 #!/bin/sh
-# bin/witness -- the command. Everything but `witness tui` goes to main.exs; `witness tui` makes or finds
+# bin/witness -- the command. Everything but `witness tui` and `witness pane` goes to main.exs; `witness tui` makes or finds
 # the work's tmux session through main.exs (tui-prepare) and then attaches to it here: tmux must be run
 # from the terminal itself, which a program started by the BEAM never has (docs/work.md "The window").
 #
@@ -7,6 +7,15 @@
 set -eu
 elixir=${WITNESS_ELIXIR:-elixir}
 main=${WITNESS_MAIN:?WITNESS_MAIN is not set}
+
+# `witness pane WORK TARGET`: one target's terminal by itself (lib/tui/panes.exs), attached here as tui is
+if [ "${1:-}" = pane ]; then
+  shift
+  out=$("$elixir" --erl -noinput "$main" pane-prepare "$@")
+  socket=$(printf '%s' "$out" | cut -f1)
+  session=$(printf '%s' "$out" | cut -f2)
+  TMUX= exec tmux -L "$socket" attach-session -t "=$session"
+fi
 
 if [ "${1:-}" != tui ] || [ "${2:-}" = --pane ]; then
   exec "$elixir" "$main" "$@"

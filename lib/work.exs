@@ -177,6 +177,24 @@ defmodule Witness.Work do
   defp last(%{"step" => s, "status" => st} = l) when is_integer(s) and st in @statuses, do: %{step: s, status: st, at: l["at"]}
   defp last(_), do: nil
 
+  @doc "A work given as a name of one of `works`, or a path -> `{:ok, path, name}` (`works`: the paths of the configuration's works)."
+  def resolve(w, works) do
+    listed =
+      Enum.find_value(works, fn p ->
+        case load(p) do
+          {:ok, %{name: ^w}} -> p
+          _ -> nil
+        end
+      end)
+
+    path = listed || Path.expand(w)
+
+    case load(path) do
+      {:ok, work} -> {:ok, path, work.name}
+      {:error, why} -> if listed || File.exists?(path), do: {:error, why}, else: {:error, "no work #{inspect(w)} (not among witness's works, not a file)"}
+    end
+  end
+
   def find(work, n), do: Enum.find(work.steps, &(&1.step == n))
 
   @doc "Where giving step `n` the status `status` leads: `next[status]` if the flow has it, else `n`."
